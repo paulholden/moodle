@@ -20,7 +20,7 @@ use MaxMind\Db\Reader\InvalidDatabaseException;
 use MaxMind\Db\Reader\Metadata;
 
 /**
- * Instances of this class provide a reader for the GeoIP2 database format.
+ * Instances of this class provide a reader for the GeoIP database format.
  * IP addresses can be looked up using the database specific methods.
  *
  * ## Usage ##
@@ -51,11 +51,21 @@ class Reader implements ProviderInterface
     /**
      * Constructor.
      *
-     * @param string        $filename the path to the GeoIP2 database file
+     * The declared exceptions come from the pure-PHP reader. The C extension
+     * may differ.
+     *
+     * @param string        $filename the path to the GeoIP database file
      * @param array<string> $locales  list of locale codes to use in name property
      *                                from most preferred to least preferred
      *
-     * @throws InvalidDatabaseException if the database is corrupt or invalid
+     * @throws InvalidDatabaseException  if the database is corrupt or invalid
+     * @throws \InvalidArgumentException if the database file does not exist or
+     *                                   is not readable
+     * @throws \RuntimeException         with the pure PHP reader, if metadata decoding
+     *                                   needs gmp or bcmath and neither is installed,
+     *                                   or a data offset exceeds the platform limit
+     * @throws \UnexpectedValueException if the size of the database file
+     *                                   cannot be determined
      */
     public function __construct(
         string $filename,
@@ -63,17 +73,28 @@ class Reader implements ProviderInterface
         public readonly array $locales = ['en']
     ) {
         $this->dbReader = new DbReader($filename);
+        // The reader was just opened, so metadata() cannot report a closed reader.
+        // @phpstan-ignore missingType.checkedException
         $this->dbType = $this->dbReader->metadata()->databaseType;
     }
 
     /**
-     * This method returns a GeoIP2 City model.
+     * This method returns a GeoIP City model.
      *
      * @param string $ipAddress an IPv4 or IPv6 address as a string
      *
-     * @throws AddressNotFoundException if the address is not in the database
-     * @throws InvalidDatabaseException if the database is corrupt or invalid
-     * @throws \BadMethodCallException  if this database type is not supported
+     * @throws AddressNotFoundException  if the address is not in the database
+     * @throws InvalidDatabaseException  if the database is corrupt or invalid
+     * @throws \BadMethodCallException   if the database type does not support
+     *                                   this method, the reader is closed, or
+     *                                   a lookup is in progress (pure PHP reader
+     *                                   1.14.0 and later)
+     * @throws \InvalidArgumentException if the IP address is not valid, or if
+     *                                   it is an IPv6 address and the database
+     *                                   is IPv4-only
+     * @throws \RuntimeException         with the pure PHP reader, if decoding needs
+     *                                   gmp or bcmath and neither is installed,
+     *                                   or a data offset exceeds the platform limit
      */
     public function city(string $ipAddress): City
     {
@@ -81,13 +102,22 @@ class Reader implements ProviderInterface
     }
 
     /**
-     * This method returns a GeoIP2 Country model.
+     * This method returns a GeoIP Country model.
      *
      * @param string $ipAddress an IPv4 or IPv6 address as a string
      *
-     * @throws AddressNotFoundException if the address is not in the database
-     * @throws InvalidDatabaseException if the database is corrupt or invalid
-     * @throws \BadMethodCallException  if this database type is not supported
+     * @throws AddressNotFoundException  if the address is not in the database
+     * @throws InvalidDatabaseException  if the database is corrupt or invalid
+     * @throws \BadMethodCallException   if the database type does not support
+     *                                   this method, the reader is closed, or
+     *                                   a lookup is in progress (pure PHP reader
+     *                                   1.14.0 and later)
+     * @throws \InvalidArgumentException if the IP address is not valid, or if
+     *                                   it is an IPv6 address and the database
+     *                                   is IPv4-only
+     * @throws \RuntimeException         with the pure PHP reader, if decoding needs
+     *                                   gmp or bcmath and neither is installed,
+     *                                   or a data offset exceeds the platform limit
      */
     public function country(string $ipAddress): Country
     {
@@ -95,13 +125,22 @@ class Reader implements ProviderInterface
     }
 
     /**
-     * This method returns a GeoIP2 Anonymous IP model.
+     * This method returns a GeoIP Anonymous IP model.
      *
      * @param string $ipAddress an IPv4 or IPv6 address as a string
      *
-     * @throws AddressNotFoundException if the address is not in the database
-     * @throws InvalidDatabaseException if the database is corrupt or invalid
-     * @throws \BadMethodCallException  if this database type is not supported
+     * @throws AddressNotFoundException  if the address is not in the database
+     * @throws InvalidDatabaseException  if the database is corrupt or invalid
+     * @throws \BadMethodCallException   if the database type does not support
+     *                                   this method, the reader is closed, or
+     *                                   a lookup is in progress (pure PHP reader
+     *                                   1.14.0 and later)
+     * @throws \InvalidArgumentException if the IP address is not valid, or if
+     *                                   it is an IPv6 address and the database
+     *                                   is IPv4-only
+     * @throws \RuntimeException         with the pure PHP reader, if decoding needs
+     *                                   gmp or bcmath and neither is installed,
+     *                                   or a data offset exceeds the platform limit
      */
     public function anonymousIp(string $ipAddress): AnonymousIp
     {
@@ -117,9 +156,18 @@ class Reader implements ProviderInterface
      *
      * @param string $ipAddress an IPv4 or IPv6 address as a string
      *
-     * @throws AddressNotFoundException if the address is not in the database
-     * @throws InvalidDatabaseException if the database is corrupt or invalid
-     * @throws \BadMethodCallException  if this database type is not supported
+     * @throws AddressNotFoundException  if the address is not in the database
+     * @throws InvalidDatabaseException  if the database is corrupt or invalid
+     * @throws \BadMethodCallException   if the database type does not support
+     *                                   this method, the reader is closed, or
+     *                                   a lookup is in progress (pure PHP reader
+     *                                   1.14.0 and later)
+     * @throws \InvalidArgumentException if the IP address is not valid, or if
+     *                                   it is an IPv6 address and the database
+     *                                   is IPv4-only
+     * @throws \RuntimeException         with the pure PHP reader, if decoding needs
+     *                                   gmp or bcmath and neither is installed,
+     *                                   or a data offset exceeds the platform limit
      */
     public function anonymousPlus(string $ipAddress): AnonymousPlus
     {
@@ -131,13 +179,22 @@ class Reader implements ProviderInterface
     }
 
     /**
-     * This method returns a GeoLite2 ASN model.
+     * This method returns a GeoLite ASN model.
      *
      * @param string $ipAddress an IPv4 or IPv6 address as a string
      *
-     * @throws AddressNotFoundException if the address is not in the database
-     * @throws InvalidDatabaseException if the database is corrupt or invalid
-     * @throws \BadMethodCallException  if this database type is not supported
+     * @throws AddressNotFoundException  if the address is not in the database
+     * @throws InvalidDatabaseException  if the database is corrupt or invalid
+     * @throws \BadMethodCallException   if the database type does not support
+     *                                   this method, the reader is closed, or
+     *                                   a lookup is in progress (pure PHP reader
+     *                                   1.14.0 and later)
+     * @throws \InvalidArgumentException if the IP address is not valid, or if
+     *                                   it is an IPv6 address and the database
+     *                                   is IPv4-only
+     * @throws \RuntimeException         with the pure PHP reader, if decoding needs
+     *                                   gmp or bcmath and neither is installed,
+     *                                   or a data offset exceeds the platform limit
      */
     public function asn(string $ipAddress): Asn
     {
@@ -149,13 +206,22 @@ class Reader implements ProviderInterface
     }
 
     /**
-     * This method returns a GeoIP2 Connection Type model.
+     * This method returns a GeoIP Connection Type model.
      *
      * @param string $ipAddress an IPv4 or IPv6 address as a string
      *
-     * @throws AddressNotFoundException if the address is not in the database
-     * @throws InvalidDatabaseException if the database is corrupt or invalid
-     * @throws \BadMethodCallException  if this database type is not supported
+     * @throws AddressNotFoundException  if the address is not in the database
+     * @throws InvalidDatabaseException  if the database is corrupt or invalid
+     * @throws \BadMethodCallException   if the database type does not support
+     *                                   this method, the reader is closed, or
+     *                                   a lookup is in progress (pure PHP reader
+     *                                   1.14.0 and later)
+     * @throws \InvalidArgumentException if the IP address is not valid, or if
+     *                                   it is an IPv6 address and the database
+     *                                   is IPv4-only
+     * @throws \RuntimeException         with the pure PHP reader, if decoding needs
+     *                                   gmp or bcmath and neither is installed,
+     *                                   or a data offset exceeds the platform limit
      */
     public function connectionType(string $ipAddress): ConnectionType
     {
@@ -167,13 +233,22 @@ class Reader implements ProviderInterface
     }
 
     /**
-     * This method returns a GeoIP2 Domain model.
+     * This method returns a GeoIP Domain model.
      *
      * @param string $ipAddress an IPv4 or IPv6 address as a string
      *
-     * @throws AddressNotFoundException if the address is not in the database
-     * @throws InvalidDatabaseException if the database is corrupt or invalid
-     * @throws \BadMethodCallException  if this database type is not supported
+     * @throws AddressNotFoundException  if the address is not in the database
+     * @throws InvalidDatabaseException  if the database is corrupt or invalid
+     * @throws \BadMethodCallException   if the database type does not support
+     *                                   this method, the reader is closed, or
+     *                                   a lookup is in progress (pure PHP reader
+     *                                   1.14.0 and later)
+     * @throws \InvalidArgumentException if the IP address is not valid, or if
+     *                                   it is an IPv6 address and the database
+     *                                   is IPv4-only
+     * @throws \RuntimeException         with the pure PHP reader, if decoding needs
+     *                                   gmp or bcmath and neither is installed,
+     *                                   or a data offset exceeds the platform limit
      */
     public function domain(string $ipAddress): Domain
     {
@@ -185,13 +260,22 @@ class Reader implements ProviderInterface
     }
 
     /**
-     * This method returns a GeoIP2 Enterprise model.
+     * This method returns a GeoIP Enterprise model.
      *
      * @param string $ipAddress an IPv4 or IPv6 address as a string
      *
-     * @throws AddressNotFoundException if the address is not in the database
-     * @throws InvalidDatabaseException if the database is corrupt or invalid
-     * @throws \BadMethodCallException  if this database type is not supported
+     * @throws AddressNotFoundException  if the address is not in the database
+     * @throws InvalidDatabaseException  if the database is corrupt or invalid
+     * @throws \BadMethodCallException   if the database type does not support
+     *                                   this method, the reader is closed, or
+     *                                   a lookup is in progress (pure PHP reader
+     *                                   1.14.0 and later)
+     * @throws \InvalidArgumentException if the IP address is not valid, or if
+     *                                   it is an IPv6 address and the database
+     *                                   is IPv4-only
+     * @throws \RuntimeException         with the pure PHP reader, if decoding needs
+     *                                   gmp or bcmath and neither is installed,
+     *                                   or a data offset exceeds the platform limit
      */
     public function enterprise(string $ipAddress): Enterprise
     {
@@ -199,13 +283,22 @@ class Reader implements ProviderInterface
     }
 
     /**
-     * This method returns a GeoIP2 ISP model.
+     * This method returns a GeoIP ISP model.
      *
      * @param string $ipAddress an IPv4 or IPv6 address as a string
      *
-     * @throws AddressNotFoundException if the address is not in the database
-     * @throws InvalidDatabaseException if the database is corrupt or invalid
-     * @throws \BadMethodCallException  if this database type is not supported
+     * @throws AddressNotFoundException  if the address is not in the database
+     * @throws InvalidDatabaseException  if the database is corrupt or invalid
+     * @throws \BadMethodCallException   if the database type does not support
+     *                                   this method, the reader is closed, or
+     *                                   a lookup is in progress (pure PHP reader
+     *                                   1.14.0 and later)
+     * @throws \InvalidArgumentException if the IP address is not valid, or if
+     *                                   it is an IPv6 address and the database
+     *                                   is IPv4-only
+     * @throws \RuntimeException         with the pure PHP reader, if decoding needs
+     *                                   gmp or bcmath and neither is installed,
+     *                                   or a data offset exceeds the platform limit
      */
     public function isp(string $ipAddress): Isp
     {
@@ -216,6 +309,15 @@ class Reader implements ProviderInterface
         );
     }
 
+    /**
+     * @param class-string $class
+     *
+     * @throws AddressNotFoundException
+     * @throws InvalidDatabaseException
+     * @throws \BadMethodCallException
+     * @throws \InvalidArgumentException
+     * @throws \RuntimeException
+     */
     private function modelFor(string $class, string $type, string $ipAddress): object
     {
         [$record, $prefixLen] = $this->getRecord($class, $type, $ipAddress);
@@ -226,6 +328,15 @@ class Reader implements ProviderInterface
         return new $class($record, $this->locales);
     }
 
+    /**
+     * @param class-string $class
+     *
+     * @throws AddressNotFoundException
+     * @throws InvalidDatabaseException
+     * @throws \BadMethodCallException
+     * @throws \InvalidArgumentException
+     * @throws \RuntimeException
+     */
     private function flatModelFor(string $class, string $type, string $ipAddress): object
     {
         [$record, $prefixLen] = $this->getRecord($class, $type, $ipAddress);
@@ -237,6 +348,14 @@ class Reader implements ProviderInterface
     }
 
     /**
+     * @param class-string $class
+     *
+     * @throws AddressNotFoundException
+     * @throws InvalidDatabaseException
+     * @throws \BadMethodCallException
+     * @throws \InvalidArgumentException
+     * @throws \RuntimeException
+     *
      * @return array{0:array<string, mixed>, 1:int}
      */
     private function getRecord(string $class, string $type, string $ipAddress): array
@@ -272,8 +391,9 @@ class Reader implements ProviderInterface
     }
 
     /**
-     * @throws \InvalidArgumentException if arguments are passed to the method
-     * @throws \BadMethodCallException   if the database has been closed
+     * @throws \BadMethodCallException  if the database has been closed
+     * @throws InvalidDatabaseException with the C extension, if the metadata
+     *                                  cannot be decoded
      *
      * @return Metadata object for the database
      */
@@ -283,7 +403,9 @@ class Reader implements ProviderInterface
     }
 
     /**
-     * Closes the GeoIP2 database and returns the resources to the system.
+     * Closes the GeoIP database and returns the resources to the system.
+     *
+     * @throws \BadMethodCallException if the database has already been closed
      */
     public function close(): void
     {
