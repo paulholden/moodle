@@ -1401,9 +1401,13 @@ class completion_info {
      */
     public function get_user_activities_with_completion($userid): array {
         $visible = [];
-        $activities = $this->get_activities();
 
-        foreach ($activities as $cm) {
+        // Visibility must be evaluated for the given user.
+        $modinfo = get_fast_modinfo($this->course, $userid);
+
+        foreach ($this->get_activities() as $activity) {
+            $cm = $modinfo->get_cm($activity->id);
+
             // Step 1: Exclude activities hidden from the user on the course page.
             if (!$cm->is_visible_on_course_page()) {
                 continue;
