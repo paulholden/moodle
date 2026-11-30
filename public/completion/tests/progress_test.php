@@ -411,6 +411,36 @@ final class progress_test extends \advanced_testcase {
     }
 
     /**
+     * Tests course progress with hidden activity is calculated for the given user, rather than the current user.
+     */
+    public function test_course_progress_percentage_with_hidden_activity_for_other_user(): void {
+        $course = $this->getDataGenerator()->create_course(['enablecompletion' => 1]);
+        $user = $this->getDataGenerator()->create_and_enrol($course, 'student');
+
+        $forum1 = $this->getDataGenerator()->create_module('forum', [
+            'course' => $course->id,
+            'completion' => COMPLETION_TRACKING_MANUAL,
+        ]);
+        $this->getDataGenerator()->create_module('forum', [
+            'course' => $course->id,
+            'completion' => COMPLETION_TRACKING_MANUAL,
+            'visible' => 0,
+        ]);
+
+        $completion = new \completion_info($course);
+        $completion->update_state(get_coursemodule_from_id('forum', $forum1->cmid), COMPLETION_COMPLETE, $user->id);
+
+        // Progress for the student is the same, regardless of whether the student or admin is viewing.
+        $this->setUser($user);
+        $this->assertEquals(100, \core_completion\progress::get_course_progress_percentage($course, $user->id));
+
+        \cache::make_from_params(\cache_store::MODE_REQUEST, 'core', 'course_progress')->purge();
+
+        $this->setAdminUser();
+        $this->assertEquals(100, \core_completion\progress::get_course_progress_percentage($course, $user->id));
+    }
+
+    /**
      * Tests course progress percentage with availability restrictions.
      */
     public function test_course_progress_percentage_with_availability_restrictions(): void {
