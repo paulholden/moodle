@@ -176,7 +176,7 @@ const registerEventListeners = () => {
 const initTruncationTooltips = (userMenu) => {
     // Truncation tooltips are only initialized when the user menu dropdown is open.
     const dropdownMenu = userMenu.querySelector(selectors.userMenuDropdown);
-    if (!dropdownMenu.classList.contains('show')) {
+    if (!dropdownMenu?.classList.contains('show')) {
         return;
     }
 
