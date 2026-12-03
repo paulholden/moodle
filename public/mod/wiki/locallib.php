@@ -41,8 +41,7 @@ require_once($CFG->dirroot . '/mod/wiki/parser/parser.php');
 require_once($CFG->libdir . '/filelib.php');
 
 define('WIKI_REFRESH_CACHE_TIME', 30); // @TODO: To be deleted.
-define('FORMAT_CREOLE', '37');
-define('FORMAT_NWIKI', '38');
+
 define('NO_VALID_RATE', '-999');
 define('IMPROVEMENT', '+');
 define('EQUAL', '=');
@@ -1298,12 +1297,10 @@ function wiki_add_comment($context, $pageid, $content, $editor) {
 
     $manager = new \core_comment\manager($cmt);
 
-    if ($editor == 'creole') {
-        $manager->add($content, FORMAT_CREOLE);
-    } else if ($editor == 'html') {
+    if ($editor == 'html') {
         $manager->add($content, FORMAT_HTML);
-    } else if ($editor == 'nwiki') {
-        $manager->add($content, FORMAT_NWIKI);
+    } else {
+        $manager->add($content);
     }
 
 }
