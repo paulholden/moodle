@@ -1,0 +1,7 @@
+issueNumber: MDL-90496
+notes:
+  mod_wiki:
+    - message: >-
+        The `FORMAT_CREOLE` and `FORMAT_NWIKI` constants have been removed
+        because they have never worked
+      type: removed
