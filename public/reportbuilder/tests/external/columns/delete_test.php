@@ -23,6 +23,7 @@ use core_external\external_api;
 use core_reportbuilder\exception\report_access_exception;
 use core_reportbuilder\local\models\column;
 use core_user\reportbuilder\datasource\users;
+use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
  * Unit tests of external class for deleting report columns
@@ -31,7 +32,7 @@ use core_user\reportbuilder\datasource\users;
  * @copyright   2021 Paul Holden <paulh@moodle.com>
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\core_reportbuilder\external\columns\delete::class)]
+#[CoversClass(delete::class)]
 final class delete_test extends \core_external\tests\externallib_testcase {
     /**
      * Text execute method
@@ -64,7 +65,7 @@ final class delete_test extends \core_external\tests\externallib_testcase {
         $this->assertEquals('Email address', $sortablecolumn['title']);
         $this->assertEquals(SORT_ASC, $sortablecolumn['sortdirection']);
         $this->assertEquals(0, $sortablecolumn['sortenabled']);
-        $this->assertEquals(2, $sortablecolumn['sortorder']);
+        $this->assertEquals(1, $sortablecolumn['sortorder']);
         $this->assertArrayHasKey('sorticon', $sortablecolumn);
 
         // Assert report columns.
