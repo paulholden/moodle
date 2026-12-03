@@ -1298,12 +1298,11 @@ function wiki_add_comment($context, $pageid, $content, $editor) {
 
     $manager = new \core_comment\manager($cmt);
 
-    if ($editor == 'creole') {
-        $manager->add($content, FORMAT_CREOLE);
-    } else if ($editor == 'html') {
+    // If we're using the HTML editor, pass the equivalent text format value. Otherwise defer to default.
+    if ($editor == 'html') {
         $manager->add($content, FORMAT_HTML);
-    } else if ($editor == 'nwiki') {
-        $manager->add($content, FORMAT_NWIKI);
+    } else {
+        $manager->add($content);
     }
 
 }

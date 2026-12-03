@@ -69,5 +69,22 @@ function xmldb_wiki_upgrade($oldversion) {
     // Automatically generated Moodle v5.3.0 release upgrade line.
     // Put any upgrade step following this.
 
+    if ($oldversion < 2026100501) {
+        // Set wiki comment format to FORMAT_MOODLE (0) for those with previously invalid values.
+        $commentupdatesql = "UPDATE {comments}
+                                SET format = 0
+                              WHERE component = :component
+                                AND commentarea = :commentarea
+                                AND format IN (37, 38)";
+
+        $DB->execute(
+            $commentupdatesql,
+            ['component' => 'mod_wiki', 'commentarea' => 'wiki_page'],
+        );
+
+        // Wiki savepoint reached.
+        upgrade_mod_savepoint(true, 2026100501, 'wiki');
+    }
+
     return true;
 }
