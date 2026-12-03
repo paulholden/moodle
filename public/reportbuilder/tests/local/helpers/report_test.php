@@ -20,13 +20,14 @@ namespace core_reportbuilder\local\helpers;
 
 use advanced_testcase;
 use core\context\system;
+use core\exception\invalid_parameter_exception;
 use core_reportbuilder_generator;
 use core_reportbuilder\{datasource, system_report_factory};
 use core_reportbuilder\local\models\{audience, column, filter, schedule};
 use core_reportbuilder\local\systemreports\report_access_list;
 use core_tag_tag;
 use core_user\reportbuilder\datasource\users;
-use invalid_parameter_exception;
+use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
  * Unit tests for the report helper class
@@ -35,9 +36,8 @@ use invalid_parameter_exception;
  * @copyright   2021 Paul Holden <paulh@moodle.com>
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\core_reportbuilder\local\helpers\report::class)]
+#[CoversClass(report::class)]
 final class report_test extends advanced_testcase {
-
     /**
      * Test creation report
      */
@@ -65,8 +65,9 @@ final class report_test extends advanced_testcase {
 
         $this->assertEquals('My report without tags', $report->get('name'));
         $this->assertEquals(datasource::TYPE_CUSTOM_REPORT, $report->get('type'));
-        $this->assertEmpty(core_tag_tag::get_item_tags_array('core_reportbuilder', 'reportbuilder_report',
-            $report->get('id')));
+        $this->assertEmpty(
+            core_tag_tag::get_item_tags_array('core_reportbuilder', 'reportbuilder_report', $report->get('id')),
+        );
     }
 
     /**
@@ -88,8 +89,9 @@ final class report_test extends advanced_testcase {
 
         $this->assertEquals('My renamed report without add tags', $reportupdated->get('name'));
         $this->assertTrue($reportupdated->get('uniquerows'));
-        $this->assertEmpty(core_tag_tag::get_item_tags_array('core_reportbuilder', 'reportbuilder_report',
-            $reportupdated->get('id')));
+        $this->assertEmpty(
+            core_tag_tag::get_item_tags_array('core_reportbuilder', 'reportbuilder_report', $reportupdated->get('id'))
+        );
 
         $reportupdated = report::update_report((object) [
             'id' => $report->get('id'),
@@ -102,7 +104,9 @@ final class report_test extends advanced_testcase {
         $this->assertTrue($reportupdated->get('uniquerows'));
         $this->assertEqualsCanonicalizing(
             ['cat', 'dog'],
-            array_values(core_tag_tag::get_item_tags_array('core_reportbuilder', 'reportbuilder_report', $reportupdated->get('id'))),
+            array_values(
+                core_tag_tag::get_item_tags_array('core_reportbuilder', 'reportbuilder_report', $reportupdated->get('id')),
+            ),
         );
     }
 
@@ -304,13 +308,40 @@ final class report_test extends advanced_testcase {
             'default' => false,
         ]);
 
-        // Add two columns.
-        $columnfullname = $generator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'user:fullname']);
-        $generator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'user:email']);
+        // Add three columns, with sort order differing from column order.
+        $columnfullname = $generator->create_column([
+            'reportid' => $report->get('id'),
+            'uniqueidentifier' => 'user:fullname',
+            'sortorder' => 2,
+        ]);
+        $columnemail = $generator->create_column([
+            'reportid' => $report->get('id'),
+            'uniqueidentifier' => 'user:email',
+            'sortorder' => 3,
+        ]);
+        $columncity = $generator->create_column([
+            'reportid' => $report->get('id'),
+            'uniqueidentifier' => 'user:city',
+            'sortorder' => 1,
+        ]);
 
         // Delete the first column.
         $result = report::delete_report_column($report->get('id'), $columnfullname->get('id'));
         $this->assertTrue($result);
+
+        // Assert report columns, both column and sort order should be re-indexed.
+        $columns = column::get_records(['reportid' => $report->get('id')], 'columnorder');
+        $this->assertEquals([
+            ['user:email', 1, 2],
+            ['user:city', 2, 1],
+        ], array_map(fn(column $column): array => [
+            $column->get('uniqueidentifier'),
+            $column->get('columnorder'),
+            $column->get('sortorder'),
+        ], array_values($columns)));
+
+        // Delete the column that is first in sort order.
+        report::delete_report_column($report->get('id'), $columncity->get('id'));
 
         // Assert report columns.
         $columns = column::get_records(['reportid' => $report->get('id')]);
@@ -319,6 +350,7 @@ final class report_test extends advanced_testcase {
         $column = reset($columns);
         $this->assertEquals('user:email', $column->get('uniqueidentifier'));
         $this->assertEquals(1, $column->get('columnorder'));
+        $this->assertEquals(1, $column->get('sortorder'));
     }
 
     /**
@@ -510,8 +542,7 @@ final class report_test extends advanced_testcase {
 
         // Add first condition.
         $conditionfullname = report::add_report_condition($report->get('id'), 'user:fullname');
-        $this->assertTrue(filter::record_exists_select('id = :id AND iscondition = 1',
-            ['id' => $conditionfullname->get('id')]));
+        $this->assertTrue(filter::record_exists_select('id = :id AND iscondition = 1', ['id' => $conditionfullname->get('id')]));
 
         $this->assertEquals($report->get('id'), $conditionfullname->get('reportid'));
         $this->assertEquals('user:fullname', $conditionfullname->get('uniqueidentifier'));
@@ -519,8 +550,7 @@ final class report_test extends advanced_testcase {
 
         // Add second condition.
         $conditionemail = report::add_report_condition($report->get('id'), 'user:email');
-        $this->assertTrue(filter::record_exists_select('id = :id AND iscondition = 1',
-            ['id' => $conditionemail->get('id')]));
+        $this->assertTrue(filter::record_exists_select('id = :id AND iscondition = 1', ['id' => $conditionemail->get('id')]));
 
         $this->assertEquals($report->get('id'), $conditionemail->get('reportid'));
         $this->assertEquals('user:email', $conditionemail->get('uniqueidentifier'));
@@ -678,8 +708,7 @@ final class report_test extends advanced_testcase {
 
         // Add first filter.
         $filterfullname = report::add_report_filter($report->get('id'), 'user:fullname');
-        $this->assertTrue(filter::record_exists_select('id = :id AND iscondition = 0',
-            ['id' => $filterfullname->get('id')]));
+        $this->assertTrue(filter::record_exists_select('id = :id AND iscondition = 0', ['id' => $filterfullname->get('id')]));
 
         $this->assertEquals($report->get('id'), $filterfullname->get('reportid'));
         $this->assertEquals('user:fullname', $filterfullname->get('uniqueidentifier'));
@@ -687,8 +716,7 @@ final class report_test extends advanced_testcase {
 
         // Add second filter.
         $filteremail = report::add_report_filter($report->get('id'), 'user:email');
-        $this->assertTrue(filter::record_exists_select('id = :id AND iscondition = 0',
-            ['id' => $filteremail->get('id')]));
+        $this->assertTrue(filter::record_exists_select('id = :id AND iscondition = 0', ['id' => $filteremail->get('id')]));
 
         $this->assertEquals($report->get('id'), $filteremail->get('reportid'));
         $this->assertEquals('user:email', $filteremail->get('uniqueidentifier'));
@@ -870,7 +898,7 @@ final class report_test extends advanced_testcase {
         // There are two users, the admin plus the user we just created.
         $this->assertEquals(
             2,
-            report::get_report_row_count($reportaccesslist->get('id'), ['id' => $report->get('id')],
-        ));
+            report::get_report_row_count($reportaccesslist->get('id'), ['id' => $report->get('id')]),
+        );
     }
 }
