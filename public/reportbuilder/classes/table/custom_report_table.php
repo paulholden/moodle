@@ -37,7 +37,6 @@ use core_reportbuilder\output\column_heading_editable;
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class custom_report_table extends base_report_table {
-
     /** @var datasource $report */
     protected $report;
 
@@ -99,6 +98,11 @@ class custom_report_table extends base_report_table {
         // Also take account of the report setting to show unique rows (only if no columns are being aggregated).
         $showuniquerows = !$hasaggregatedcolumns && $this->persistent->get('uniquerows');
 
+        // Card view settings.
+        $settings = $this->report->get_settings_values();
+        $visiblecolumns = $settings['cardview_visiblecolumns'] ?? 1;
+        $showfirsttitle = $settings['cardview_showfirsttitle'] ?? false;
+
         $columnheaders = $columnheaderattributes = $columnattributes = [];
         foreach ($columns as $column) {
             $columnheading = $column->get_persistent()->get_formatted_heading($this->report->get_context());
@@ -120,14 +124,11 @@ class custom_report_table extends base_report_table {
                 $this->no_sorting($column->get_column_alias());
             }
 
-            // Add column attributes needed for card view.
-            $settings = $this->report->get_settings_values();
-            $showfirsttitle = $settings['cardview_showfirsttitle'] ?? false;
-            $visiblecolumns = max($settings['cardview_visiblecolumns'] ?? 1, count($this->columns));
-            if ($showfirsttitle || $column->get_persistent()->get('columnorder') > 1) {
+            // Add column attributes needed for card view, based on index within active columns.
+            if ($showfirsttitle || $column->get_index() > 0) {
                 $column->add_attributes(['data-cardtitle' => $columnheaders[$column->get_column_alias()]]);
             }
-            if ($column->get_persistent()->get('columnorder') > $visiblecolumns) {
+            if ($column->get_index() >= $visiblecolumns) {
                 $column->add_attributes(['data-cardviewhidden' => '']);
             }
 
@@ -180,7 +181,7 @@ class custom_report_table extends base_report_table {
             $columns = $this->get_active_columns();
 
             // We need to sort the columns by the configured sorting order.
-            usort($columns, static function(column $a, column $b): int {
+            usort($columns, static function (column $a, column $b): int {
                 return ($a->get_persistent()->get('sortorder') < $b->get_persistent()->get('sortorder')) ? -1 : 1;
             });
 
@@ -241,15 +242,12 @@ class custom_report_table extends base_report_table {
             return;
         }
 
-        $columns = array_values($columns);
         $renderer = $PAGE->get_renderer('core');
 
         echo html_writer::start_tag('thead');
         echo html_writer::start_tag('tr');
 
-        foreach ($this->headers as $index => $title) {
-            $column = $columns[$index];
-
+        foreach ($columns as $column) {
             $headingeditable = new column_heading_editable(0, $column->get_persistent());
             $aggregationeditable = new column_aggregation_editable(0, $column->get_persistent());
 
@@ -268,7 +266,7 @@ class custom_report_table extends base_report_table {
                 'data-region' => 'column-header',
                 'data-column-id' => $column->get_persistent()->get('id'),
                 'data-column-name' => $column->get_title(),
-                'data-column-position' => $index + 1,
+                'data-column-position' => $column->get_index() + 1,
             ]);
         }
 
@@ -311,7 +309,7 @@ class custom_report_table extends base_report_table {
         global $OUTPUT;
 
         if ($this->editing && debugging('', DEBUG_DEVELOPER)) {
-            $params = array_map(static function(string $param, $value): array {
+            $params = array_map(static function (string $param, $value): array {
                 return ['param' => $param, 'value' => var_export($value, true)];
             }, array_keys($this->sql->params), $this->sql->params);
 
@@ -351,7 +349,7 @@ class custom_report_table extends base_report_table {
                 'class' => 'btn collapsed',
                 'title' => $buttontitle,
                 'data-bs-toggle' => 'collapse',
-                'data-action' => 'toggle-card'
+                'data-action' => 'toggle-card',
             ]);
             $html .= html_writer::tag('td', $button, ['class' => 'card-toggle d-none']);
         }
