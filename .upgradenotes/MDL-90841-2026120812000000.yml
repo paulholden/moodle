@@ -1,0 +1,7 @@
+issueNumber: MDL-90841
+notes:
+  core_reportbuilder:
+    - message: >-
+        New `get_index` method in the report column class, returning the index
+        of the column within the current report
+      type: improved
