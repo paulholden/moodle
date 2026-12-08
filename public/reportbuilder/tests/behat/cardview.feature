@@ -15,7 +15,7 @@ Feature: Manage card view settings in the report editor
       | My report | user:city        |
     And the following "users" exist:
       | username | firstname   | lastname | email              | city     |
-      | l.smith  | Lionel      | Smith    | lionel@example.com | Bilbao   |
+      | lsmith   | Lionel      | Smith    | lionel@example.com | Bilbao   |
 
   Scenario: Edit card view settings form
     When I am on the "My report" "reportbuilder > Editor" page logged in as "admin"
@@ -79,6 +79,32 @@ Feature: Manage card view settings in the report editor
     And "[data-cardtitle=\"City/town\"]" "css_element" should exist in the "reportbuilder-table" "table"
     And "Show/hide 'Lionel Smith'" "button" should not exist
 
+  Scenario: Show Card view when report contains unavailable columns
+    Given the following "custom profile fields" exist:
+      | datatype | shortname | name  | visible |
+      | text     | fruit     | Fruit | 0       |
+    And the following "core_reportbuilder > Reports" exist:
+      | name       | source                                   | default |
+      | New report | core_user\reportbuilder\datasource\users | 0       |
+    # The profile field column is unavailable to users who cannot view it.
+    And the following "core_reportbuilder > Columns" exist:
+      | report     | uniqueidentifier        |
+      | New report | user:profilefield_fruit |
+      | New report | user:fullname           |
+      | New report | user:email              |
+    And the following "core_reportbuilder > Audiences" exist:
+      | report     | configdata |
+      | New report |            |
+    When I am on the "New report" "reportbuilder > View" page logged in as "lsmith"
+    And I change window size to "530x812"
+    # Card view should treat first available column as the first column.
+    Then I should see "Lionel Smith" in the "reportbuilder-table" "table"
+    And I should not see "lionel@example.com" in the "reportbuilder-table" "table"
+    And "[data-cardtitle=\"Full name\"]" "css_element" should not exist in the "reportbuilder-table" "table"
+    And "[data-cardtitle=\"Email address\"]" "css_element" should exist in the "reportbuilder-table" "table"
+    And I click on "Show/hide 'Lionel Smith'" "button" in the "reportbuilder-table" "table"
+    And I should see "lionel@example.com" in the "reportbuilder-table" "table"
+
   Scenario Outline: Toggle card view according to content of first column
     Given the following "core_reportbuilder > Reports" exist:
       | name       | source                                   | default |
@@ -95,7 +121,7 @@ Feature: Manage card view settings in the report editor
     # Make sure we're only viewing our test user in the report.
     And I set the following fields in the "Username" "core_reportbuilder > Condition" to these values:
       | Username operator | Is equal to |
-      | Username value    | l.smith     |
+      | Username value    | lsmith      |
     And I click on "Apply" "button" in the "[data-region='settings-conditions']" "css_element"
     # Now use the card show/hide toggle.
     And I change window size to "530x812"

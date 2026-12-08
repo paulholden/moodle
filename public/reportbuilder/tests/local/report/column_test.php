@@ -24,6 +24,7 @@ use core\lang_string;
 use core_reportbuilder\local\aggregation\{count, groupconcat};
 use core_reportbuilder\local\helpers\{aggregation, database};
 use stdClass;
+use PHPUnit\Framework\Attributes\{CoversClass, DataProvider};
 
 /**
  * Unit tests for a report column
@@ -32,9 +33,8 @@ use stdClass;
  * @copyright   2020 Paul Holden <paulh@moodle.com>
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\core_reportbuilder\local\report\column::class)]
+#[CoversClass(column::class)]
 final class column_test extends advanced_testcase {
-
     /**
      * Test column name getter/setter
      */
@@ -44,8 +44,7 @@ final class column_test extends advanced_testcase {
 
         $this->assertEquals('another', $column
             ->set_name('another')
-            ->get_name()
-        );
+            ->get_name());
     }
 
     /**
@@ -58,8 +57,7 @@ final class column_test extends advanced_testcase {
 
         $this->assertEquals('Hide', $column
             ->set_title(new lang_string('hide'))
-            ->get_title()
-        );
+            ->get_title());
         $this->assertTrue($column->has_custom_title());
 
         // Column titles can also be empty.
@@ -85,21 +83,33 @@ final class column_test extends advanced_testcase {
     }
 
     /**
+     * Test column index getter/setter
+     */
+    public function test_get_index(): void {
+        $column = $this->create_column('test');
+
+        // Default value.
+        $this->assertEquals(0, $column->get_index());
+
+        // Specified value.
+        $this->assertEquals(2, $column
+            ->set_index(2)
+            ->get_index());
+    }
+
+    /**
      * Test column type getter/setter
      */
     public function test_get_type(): void {
         $column = $this->create_column('test');
+
+        // Default value.
+        $this->assertEquals(column::TYPE_TEXT, $column->get_type());
+
+        // Specified value.
         $this->assertEquals(column::TYPE_INTEGER, $column
             ->set_type(column::TYPE_INTEGER)
             ->get_type());
-    }
-
-    /**
-     * Test column default type
-     */
-    public function test_get_type_default(): void {
-        $column = $this->create_column('test');
-        $this->assertEquals(column::TYPE_TEXT, $column->get_type());
     }
 
     /**
@@ -134,7 +144,7 @@ final class column_test extends advanced_testcase {
      * @param string|null $aggregation
      * @param int $expectedtype
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('get_effective_type_provider')]
+    #[DataProvider('get_effective_type_provider')]
     public function test_get_effective_type(int $columntype, ?string $aggregation, int $expectedtype): void {
         $column = $this->create_column('test')
             ->set_type($columntype)
@@ -163,7 +173,7 @@ final class column_test extends advanced_testcase {
      * @param string $alias
      * @param array $expectedselect
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('add_field_provider')]
+    #[DataProvider('add_field_provider')]
     public function test_add_field(string $sql, string $alias, array $expectedselect): void {
         $column = $this->create_column('test')
             ->set_index(1)
@@ -253,7 +263,7 @@ final class column_test extends advanced_testcase {
      * @param string|string[] $sql
      * @param array $expectedselect
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('add_fields_provider')]
+    #[DataProvider('add_fields_provider')]
     public function test_add_fields(string|array $sql, array $expectedselect): void {
         $column = $this->create_column('test')
             ->set_index(1)
@@ -351,7 +361,7 @@ final class column_test extends advanced_testcase {
      * @param mixed $value
      * @param mixed|null $expected Expected value, or null to indicate it should be identical to value
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('column_type_provider')]
+    #[DataProvider('column_type_provider')]
     public function test_get_default_value(int $columntype, $value, $expected = null): void {
         $defaultvalue = column::get_default_value([
             'value' => $value,
@@ -368,7 +378,7 @@ final class column_test extends advanced_testcase {
      * @param mixed $value
      * @param mixed|null $expected Expected value, or null to indicate it should be identical to value
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('column_type_provider')]
+    #[DataProvider('column_type_provider')]
     public function test_format_value(int $columntype, $value, $expected = null): void {
         $column = $this->create_column('test')
             ->set_index(1)
@@ -388,7 +398,7 @@ final class column_test extends advanced_testcase {
             ->set_index(1)
             ->add_field('t.foo')
             ->set_type(column::TYPE_INTEGER)
-            ->add_callback(static function(int $value, stdClass $values) {
+            ->add_callback(static function (int $value, stdClass $values) {
                 return $value * 2;
             });
 
@@ -406,7 +416,7 @@ final class column_test extends advanced_testcase {
             ->set_index(1)
             ->add_fields('t.foo, t.baz')
             ->set_type(column::TYPE_INTEGER)
-            ->add_callback(static function(int $value, stdClass $values) {
+            ->add_callback(static function (int $value, stdClass $values) {
                 return $values->foo + $values->baz;
             });
 
@@ -425,7 +435,7 @@ final class column_test extends advanced_testcase {
             ->set_index(1)
             ->add_field('t.foo')
             ->set_type(column::TYPE_INTEGER)
-            ->add_callback(static function(int $value, stdClass $values, int $argument) {
+            ->add_callback(static function (int $value, stdClass $values, int $argument) {
                 return $value - $argument;
             }, 10);
 
@@ -443,7 +453,7 @@ final class column_test extends advanced_testcase {
             ->set_index(1)
             ->add_field('t.foo')
             ->set_type(column::TYPE_INTEGER)
-            ->add_callback(static function(int $value, stdClass $values, $argument, ?string $aggregation): string {
+            ->add_callback(static function (int $value, stdClass $values, $argument, ?string $aggregation): string {
                 // Simple callback to return the given value, and append type of aggregation parameter.
                 return "{$value} " . gettype($aggregation);
             });
@@ -459,10 +469,10 @@ final class column_test extends advanced_testcase {
             ->set_index(1)
             ->add_field('t.foo')
             ->set_type(column::TYPE_TEXT)
-            ->add_callback(static function(string $value): string {
+            ->add_callback(static function (string $value): string {
                 return strrev($value);
             })
-            ->add_callback(static function(string $value): string {
+            ->add_callback(static function (string $value): string {
                 return strtoupper($value);
             });
 
@@ -479,10 +489,10 @@ final class column_test extends advanced_testcase {
             ->set_index(1)
             ->add_field('t.foo')
             ->set_type(column::TYPE_TEXT)
-            ->add_callback(static function(string $value): string {
+            ->add_callback(static function (string $value): string {
                 return strrev($value);
             })
-            ->set_callback(static function(string $value): string {
+            ->set_callback(static function (string $value): string {
                 return strtoupper($value);
             });
 
