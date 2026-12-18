@@ -20,7 +20,7 @@ namespace core_course\reportbuilder\local\entities;
 
 use core\lang_string;
 use core_reportbuilder\local\entities\base;
-use core_reportbuilder\local\filters\{date, select};
+use core_reportbuilder\local\filters\{date, duration, select};
 use core_reportbuilder\local\helpers\format;
 use core_reportbuilder\local\report\{column, filter};
 use core_user\output\status_field;
@@ -79,11 +79,7 @@ class enrolment extends base {
             $this->get_entity_name()
         ))
             ->set_type(column::TYPE_TIMESTAMP)
-            ->add_field("
-                CASE WHEN {$userenrolments}.timestart = 0
-                     THEN {$userenrolments}.timecreated
-                     ELSE {$userenrolments}.timestart
-                 END", 'timestarted')
+            ->add_field($this->get_timestarted_field_sql(), 'timestarted')
             ->add_callback([format::class, 'userdate']);
 
         // Enrolment time ended.
@@ -95,6 +91,16 @@ class enrolment extends base {
             ->set_type(column::TYPE_TIMESTAMP)
             ->add_field("{$userenrolments}.timeend")
             ->add_callback([format::class, 'userdate']);
+
+        // Enrolment duration.
+        $columns[] = (new column(
+            'duration',
+            new lang_string('enrolperiod', 'enrol'),
+            $this->get_entity_name(),
+        ))
+            ->set_type(column::TYPE_INTEGER)
+            ->add_field($this->get_duration_field_sql(), 'duration')
+            ->add_callback([format::class, 'format_time']);
 
         // Enrolment status.
         $columns[] = (new column(
@@ -118,6 +124,37 @@ class enrolment extends base {
             });
 
         return $columns;
+    }
+
+    /**
+     * Generate SQL snippet suitable for returning enrolment time started field (falling back to time created)
+     *
+     * @return string
+     */
+    private function get_timestarted_field_sql(): string {
+        $userenrolments = $this->get_table_alias('user_enrolments');
+
+        return "
+            CASE WHEN {$userenrolments}.timestart = 0
+                 THEN {$userenrolments}.timecreated
+                 ELSE {$userenrolments}.timestart
+            END";
+    }
+
+    /**
+     * Generate SQL snippet suitable for returning enrolment duration field, null for open-ended enrolments
+     *
+     * @return string
+     */
+    private function get_duration_field_sql(): string {
+        $userenrolments = $this->get_table_alias('user_enrolments');
+        $timestartedfieldsql = $this->get_timestarted_field_sql();
+
+        return "
+            CASE WHEN {$userenrolments}.timeend > 0
+                 THEN {$userenrolments}.timeend - ({$timestartedfieldsql})
+                 ELSE NULL
+            END";
     }
 
     /**
@@ -173,10 +210,7 @@ class enrolment extends base {
             'timestarted',
             new lang_string('timestarted', 'enrol'),
             $this->get_entity_name(),
-            "CASE WHEN {$userenrolments}.timestart = 0
-                          THEN {$userenrolments}.timecreated
-                          ELSE {$userenrolments}.timestart
-                      END"
+            $this->get_timestarted_field_sql(),
         ))
             ->set_limited_operators([
                 date::DATE_ANY,
@@ -203,6 +237,15 @@ class enrolment extends base {
                 date::DATE_LAST,
                 date::DATE_CURRENT,
             ]);
+
+        // Enrolment duration.
+        $filters[] = new filter(
+            duration::class,
+            'duration',
+            new lang_string('enrolperiod', 'enrol'),
+            $this->get_entity_name(),
+            $this->get_duration_field_sql(),
+        );
 
         // Enrolment status.
         $filters[] = (new filter(

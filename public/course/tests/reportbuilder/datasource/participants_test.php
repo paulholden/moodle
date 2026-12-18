@@ -26,6 +26,7 @@ use core_reportbuilder\local\filters\{boolean_select, date, duration, select, te
 use core_reportbuilder\tests\core_reportbuilder_testcase;
 use core\user;
 use grade_item;
+use PHPUnit\Framework\Attributes\{CoversClass, DataProvider};
 
 /**
  * Course participants datasource tests
@@ -34,9 +35,8 @@ use grade_item;
  * @copyright   2022 David Matamoros <davidmc@moodle.com>
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\core_course\reportbuilder\datasource\participants::class)]
+#[CoversClass(participants::class)]
 final class participants_test extends core_reportbuilder_testcase {
-
     /**
      * Load required test libraries
      */
@@ -115,8 +115,15 @@ final class participants_test extends core_reportbuilder_testcase {
         ]);
 
         $user1 = self::getDataGenerator()->create_user();
-        $this->getDataGenerator()->enrol_user($user1->id, $course->id, 'student',
-            'manual', $timestart, $timeend, ENROL_USER_ACTIVE);
+        $this->getDataGenerator()->enrol_user(
+            $user1->id,
+            $course->id,
+            'student',
+            'manual',
+            $timestart,
+            $timeend,
+            ENROL_USER_ACTIVE,
+        );
 
         // Add them to a group.
         $group = self::getDataGenerator()->create_group(['courseid' => $course->id]);
@@ -139,8 +146,10 @@ final class participants_test extends core_reportbuilder_testcase {
         cohort_add_member($cohort->id, $user1->id);
 
         // Set some last access value for the user in the course.
-        $DB->insert_record('user_lastaccess',
-            ['userid' => $user1->id, 'courseid' => $course->id, 'timeaccess' => $timelastaccess]);
+        $DB->insert_record(
+            'user_lastaccess',
+            ['userid' => $user1->id, 'courseid' => $course->id, 'timeaccess' => $timelastaccess],
+        );
 
         /** @var core_reportbuilder_generator $generator */
         $generator = $this->getDataGenerator()->get_plugin_generator('core_reportbuilder');
@@ -160,6 +169,9 @@ final class participants_test extends core_reportbuilder_testcase {
         $generator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'enrol:period']);
         $generator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'enrol:startdate']);
         $generator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'enrol:enddate']);
+
+        // Enrolment entity.
+        $generator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'enrolment:duration']);
 
         // Role entity.
         $generator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'role:name']);
@@ -214,6 +226,7 @@ final class participants_test extends core_reportbuilder_testcase {
             '', // Enrolment period.
             '', // Enrolment start date.
             '', // Enrolment end date.
+            '3 days', // Enrolment duration.
             'Student', // Role name.
             'student', // Role shortname.
             'Students generally have fewer privileges within a course.', // Role description.
@@ -353,6 +366,24 @@ final class participants_test extends core_reportbuilder_testcase {
                 ['Luna'],
             ],
             [
+                'enrolment:duration',
+                [
+                    'enrolment:duration_operator' => duration::DURATION_MINIMUM,
+                    'enrolment:duration_unit' => DAYSECS,
+                    'enrolment:duration_value' => 5,
+                ],
+                ['Lionel'],
+            ],
+            [
+                'enrolment:duration',
+                [
+                    'enrolment:duration_operator' => duration::DURATION_MAXIMUM,
+                    'enrolment:duration_unit' => DAYSECS,
+                    'enrolment:duration_value' => 5,
+                ],
+                ['Kira', 'Luna'],
+            ],
+            [
                 'enrol:enabled',
                 [
                     'completion:enabled_operator' => boolean_select::CHECKED,
@@ -393,7 +424,7 @@ final class participants_test extends core_reportbuilder_testcase {
                 'enrol:customname',
                 [
                     'enrol:customname_operator' => text::IS_EQUAL_TO,
-                    'enrol:customname_value' => 'All night long'
+                    'enrol:customname_value' => 'All night long',
                 ],
                 [],
             ],
@@ -466,7 +497,7 @@ final class participants_test extends core_reportbuilder_testcase {
      * @param array $filtervalues
      * @param string[] $expected
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('datasource_filters_provider')]
+    #[DataProvider('datasource_filters_provider')]
     public function test_datasource_filters(string $filter, array $filtervalues, array $expected): void {
         global $DB;
         $this->resetAfterTest();
@@ -489,12 +520,33 @@ final class participants_test extends core_reportbuilder_testcase {
         $user2 = self::getDataGenerator()->create_user(['firstname' => 'Kira']);
         $user3 = self::getDataGenerator()->create_user(['firstname' => 'Luna']);
 
-        $this->getDataGenerator()->enrol_user($user1->id, $course->id, 'student',
-            'manual', $timestart - 8 * DAYSECS, $timeend, ENROL_USER_ACTIVE);
-        $this->getDataGenerator()->enrol_user($user2->id, $course->id, 'student',
-            'manual', $timestart, $timeend, ENROL_USER_ACTIVE);
-        $this->getDataGenerator()->enrol_user($user3->id, $course->id, 'editingteacher',
-            'manual', time(), time(), ENROL_USER_SUSPENDED);
+        $this->getDataGenerator()->enrol_user(
+            $user1->id,
+            $course->id,
+            'student',
+            'manual',
+            $timestart - 8 * DAYSECS,
+            $timeend,
+            ENROL_USER_ACTIVE,
+        );
+        $this->getDataGenerator()->enrol_user(
+            $user2->id,
+            $course->id,
+            'student',
+            'manual',
+            $timestart,
+            $timeend,
+            ENROL_USER_ACTIVE,
+        );
+        $this->getDataGenerator()->enrol_user(
+            $user3->id,
+            $course->id,
+            'editingteacher',
+            'manual',
+            time(),
+            time(),
+            ENROL_USER_SUSPENDED,
+        );
 
         // Add user1 to a group.
         $group = $this->getDataGenerator()->create_group(['courseid' => $course->id, 'name' => 'My group']);
@@ -505,14 +557,16 @@ final class participants_test extends core_reportbuilder_testcase {
         cohort_add_member($cohort->id, $user2->id);
 
         // Mark course as completed for the user.
-        $ccompletion = new completion_completion(array('course' => $course->id, 'userid' => $user1->id));
+        $ccompletion = new completion_completion(['course' => $course->id, 'userid' => $user1->id]);
         $ccompletion->mark_enrolled($timestart);
         $ccompletion->mark_inprogress($timestart);
         $ccompletion->mark_complete($timecompleted);
 
         // Set some last access value for the user in the course.
-        $DB->insert_record('user_lastaccess',
-            ['userid' => $user1->id, 'courseid' => $course->id, 'timeaccess' => $timelastaccess]);
+        $DB->insert_record(
+            'user_lastaccess',
+            ['userid' => $user1->id, 'courseid' => $course->id, 'timeaccess' => $timelastaccess],
+        );
 
         /** @var core_reportbuilder_generator $generator */
         $generator = $this->getDataGenerator()->get_plugin_generator('core_reportbuilder');
