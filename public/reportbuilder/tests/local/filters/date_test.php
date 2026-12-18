@@ -41,7 +41,9 @@ final class date_test extends advanced_testcase {
      */
     protected function setUp(): void {
         parent::setUp();
-        $this->clock = $this->mock_clock_with_frozen(1622502000);
+
+        // Set time to 2021-12-31 20:00 UTC (which is 2021-12-31 in America/New_York, but 2022-01-01 in Australia/Perth).
+        $this->clock = $this->mock_clock_with_frozen(1640980800);
     }
 
     /**
@@ -159,7 +161,8 @@ final class date_test extends advanced_testcase {
 
     /**
      * Test getting filter SQL for the current week. Note that relative dates are hard to test, here we are asserting that
-     * the current time is always within the current week regardless of calendar configuration/preferences
+     * a time earlier on the same day is always within the current week (in the user timezone) regardless of calendar
+     * configuration/preferences
      *
      * @param int $startweekday
      */
@@ -171,8 +174,10 @@ final class date_test extends advanced_testcase {
 
         set_config('calendar_startwday', $startweekday);
 
-        $usertimecreated = $this->clock->time();
-        $user = $this->getDataGenerator()->create_user(['timecreated' => $usertimecreated]);
+        // User timezone differs from server timezone, ensure current week is calculated relative to the former.
+        $usertimecreated = strtotime('-12 hour', $this->clock->time());
+        $user = $this->getDataGenerator()->create_user(['timecreated' => $usertimecreated, 'timezone' => 'America/New_York']);
+        $this->setUser($user);
 
         $filter = new filter(
             date::class,
@@ -207,6 +212,9 @@ final class date_test extends advanced_testcase {
             ]);
         }
 
+        // Week starting Saturday, the time is the following week in the user timezone (but current week in server timezone).
+        $data[] = [6, '+12 hour'];
+
         return $data;
     }
 
@@ -224,8 +232,10 @@ final class date_test extends advanced_testcase {
 
         set_config('calendar_startwday', $startweekday);
 
+        // User timezone differs from server timezone, ensure current week is calculated relative to the former.
         $usertimecreated = strtotime($timecreated, $this->clock->time());
-        $user = $this->getDataGenerator()->create_user(['timecreated' => $usertimecreated]);
+        $user = $this->getDataGenerator()->create_user(['timecreated' => $usertimecreated, 'timezone' => 'America/New_York']);
+        $this->setUser($user);
 
         $filter = new filter(
             date::class,
@@ -293,9 +303,9 @@ final class date_test extends advanced_testcase {
             // Current week is tested separately.
             'Current minute' => [date::DATE_CURRENT, null, date::DATE_UNIT_MINUTE],
             'Current hour' => [date::DATE_CURRENT, null, date::DATE_UNIT_HOUR],
-            'Current day' => [date::DATE_CURRENT, null, date::DATE_UNIT_DAY],
-            'Current month' => [date::DATE_CURRENT, null, date::DATE_UNIT_MONTH],
-            'Current year' => [date::DATE_CURRENT, null, date::DATE_UNIT_YEAR],
+            'Current day' => [date::DATE_CURRENT, null, date::DATE_UNIT_DAY, '-12 hour'],
+            'Current month' => [date::DATE_CURRENT, null, date::DATE_UNIT_MONTH, '-12 hour'],
+            'Current year' => [date::DATE_CURRENT, null, date::DATE_UNIT_YEAR, '-12 hour'],
 
             'Next minute' => [date::DATE_NEXT, 1, date::DATE_UNIT_MINUTE, '+30 second'],
             'Next hour' => [date::DATE_NEXT, 1, date::DATE_UNIT_HOUR, '+30 minute'],
@@ -335,7 +345,9 @@ final class date_test extends advanced_testcase {
             $usertimecreated = strtotime($timecreated, $usertimecreated);
         }
 
-        $user = $this->getDataGenerator()->create_user(['timecreated' => $usertimecreated]);
+        // User timezone differs from server timezone, ensure current periods are calculated relative to the former.
+        $user = $this->getDataGenerator()->create_user(['timecreated' => $usertimecreated, 'timezone' => 'America/New_York']);
+        $this->setUser($user);
 
         $filter = new filter(
             date::class,

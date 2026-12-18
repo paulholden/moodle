@@ -1,0 +1,7 @@
+issueNumber: MDL-91015
+notes:
+  core_reportbuilder:
+    - message: >-
+        The `date` filter type now calculates relative date values according to
+        the timezone of the current user
+      type: fixed
