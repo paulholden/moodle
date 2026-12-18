@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 namespace core_reportbuilder\local\filters;
 
+use core_date;
 use core\{clock, di};
 use core\lang_string;
 use core_reportbuilder\local\helpers\database;
@@ -280,8 +281,10 @@ class date extends base {
      * @return int[] Timestamps representing the start/end of timeframe
      */
     private static function get_relative_timeframe(int $operator, int $dateunitvalue, int $dateunit): array {
-        // Initialise start/end time to now.
-        $datestart = $dateend = di::get(clock::class)->now();
+        $clock = di::get(clock::class);
+
+        // Initialise start/end time to now, in the user's timezone so that calendar boundaries are calculated correctly.
+        $datestart = $dateend = $clock->now()->setTimezone(core_date::get_user_timezone_object());
 
         switch ($dateunit) {
             case self::DATE_UNIT_MINUTE:
